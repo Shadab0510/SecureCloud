@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Activity - SecureCloud</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <div class="sidebar">
+        <h2>☁ SecureCloud</h2>
+
+        <p>MAIN MENU</p>
+
+        <a href="/">Dashboard</a>
+        <a href="/#my-files">My Files</a>
+        <a href="/security-logs">Security Activity</a>
+        <form method="POST" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit">Logout</button>
+</form>    </div>
+
+    <div class="main">
+
+        <h1>Security Activity</h1>
+        <p>Monitor your account activities.</p>
+
+        <div class="upload">
+            <h2>Your Recent Activities</h2>
+
+            {% if logs %}
+                {% for log in logs %}
+                    <div class="file-item">
+                        <div>
+                            <strong>{{ log.action }}</strong>
+                            <p>{{ log.details }}</p>
+                            <small>{{ log.created_at }}</small>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p>No security activity found.</p>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+</body>
+</html>

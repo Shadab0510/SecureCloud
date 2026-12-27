@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+app/instance/
+app/uploads/
+*.db
+*.key
+access-test.txt
+large-test.txt
+security-test.exe

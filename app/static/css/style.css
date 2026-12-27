@@ -1,0 +1,135 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #f1f5f9;
+    color: #1e293b;
+}
+
+.sidebar {
+    width: 250px;
+    height: 100vh;
+    background: #0f172a;
+    color: white;
+    position: fixed;
+    padding: 30px 20px;
+}
+
+.sidebar h2 {
+    margin-bottom: 40px;
+}
+
+.sidebar p {
+    color: #94a3b8;
+    margin-bottom: 15px;
+    font-size: 12px;
+}
+
+.sidebar a {
+    display: block;
+    color: #cbd5e1;
+    text-decoration: none;
+    padding: 14px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+}
+
+.sidebar a:hover {
+    background: #1e293b;
+    color: white;
+}
+
+.main {
+    margin-left: 250px;
+    padding: 40px;
+}
+
+.main h1 {
+    margin-bottom: 10px;
+}
+
+.main > p {
+    color: #64748b;
+}
+
+.cards {
+    display: flex;
+    gap: 20px;
+    margin-top: 35px;
+}
+
+.card {
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+    flex: 1;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.card h3 {
+    color: #64748b;
+    font-size: 15px;
+    margin-bottom: 15px;
+}
+
+.card h2 {
+    color: #2563eb;
+}
+
+.upload {
+    background: white;
+    margin-top: 30px;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.upload p {
+    margin: 12px 0 20px;
+    color: #64748b;
+}
+
+.upload button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-left: 10px;
+}
+
+.upload button:hover {
+    background: #1d4ed8;
+}
+
+/* Logout Button Styling */
+
+.sidebar form {
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar form button {
+    display: block;
+    width: 100%;
+    background: transparent;
+    color: #cbd5e1;
+    border: none;
+    padding: 14px;
+    margin: 0 0 8px 0;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+.sidebar form button:hover {
+    background: #1e293b;
+    color: white;
+}
