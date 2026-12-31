@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureCloud Settings</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>☁ SecureCloud</h2>
+        <p>MAIN MENU</p>
+        <a href="/">Dashboard</a>
+        <a href="/#my-files">My Files</a>
+        <a href="{{ url_for('security_logs') }}">Security Activity</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
+
+        <form method="POST" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Logout</button>
+        </form>
+    </div>
+
+    <div class="main">
+        <h1>Account Settings</h1>
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+        <div class="upload">
+            <p>{{ message }}</p>
+        </div>
+    {% endfor %}
+{% endwith %}
+<div class="upload">
+    <h2>Password Settings</h2>
+    <p>Update your account password regularly.</p>
+
+    <a href="{{ url_for('change_password_page') }}">
+        Change Password
+    </a>
+</div>
+        <p>Manage your SecureCloud account.</p>
+
+        <div class="upload">
+            <h2>Security Information</h2>
+            <p>Password Protection: Enabled</p>
+            <p>File Encryption: AES-256-GCM</p>
+            <p>CSRF Protection: Enabled</p>
+            <p>Secure File Storage: Enabled</p>
+        </div>
+
+        <div class="upload">
+            <h2>Account Information</h2>
+            <p>Username: {{ username }}</p>
+            <p>Account Role: {{ role }}</p>
+            <p>Account Created: {{ created_at }}</p>
+            <p>Your account is protected by SecureCloud.</p>
+            <p>Security Activity: Enabled</p>
+        </div>
+
+        <a href="/">Back to Dashboard</a>
+    </div>
+
+</body>
+</html>

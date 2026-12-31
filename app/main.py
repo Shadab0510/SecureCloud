@@ -1,4 +1,6 @@
-
+import smtplib
+import mimetypes
+from email.message import EmailMessage
 import os
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +17,7 @@ from flask import (
 )
 
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.utils import secure_filename
 
 from database import (
     init_db,
@@ -24,7 +27,10 @@ from database import (
 
 from auth.authentication import (
     register_user,
-    verify_user
+    verify_user,
+    change_password,
+    create_password_reset_token,
+    reset_password_with_token
 )
 
 from security.encryption import (
@@ -43,14 +49,60 @@ from security.file_security import generate_unique_filename
 # Flask application
 app = Flask(__name__)
 
+
 # Secret key
 app.secret_key = os.environ.get("SECRET_KEY")
 
 if not app.secret_key:
     raise RuntimeError("SECRET_KEY environment variable is missing!")
 
-# CSRF protection
+
+# Session Security
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("HTTPS_ONLY") == "1"
+)
+
+
+# CSRF Protection
 csrf = CSRFProtect(app)
+# Gmail Email Configuration
+MAIL_USERNAME = os.environ.get("MAIL_USERNAME")
+MAIL_APP_PASSWORD = os.environ.get("MAIL_APP_PASSWORD")
+
+
+# Send Password Reset Email
+def send_password_reset_email(recipient_email, reset_url):
+
+    message = EmailMessage()
+
+    message["Subject"] = "SecureCloud - Password Reset"
+    message["From"] = MAIL_USERNAME
+    message["To"] = recipient_email
+
+    message.set_content(f"""
+Hello,
+
+We received a request to reset your SecureCloud password.
+
+Click the link below to reset your password:
+
+{reset_url}
+
+This link will expire in 30 minutes.
+
+If you did not request this, please ignore this email.
+
+Regards,
+SecureCloud Team
+""")
+
+    with smtplib.SMTP("smtp.gmail.com", 587) as server:
+        server.starttls()
+        server.login(MAIL_USERNAME, MAIL_APP_PASSWORD)
+        server.send_message(message)
+
 
 # Upload folder
 UPLOAD_FOLDER = Path(__file__).resolve().parent / "uploads"
@@ -58,16 +110,79 @@ UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 
+
+# Allowed file extensions
 ALLOWED_EXTENSIONS = {
     "pdf", "png", "jpg", "jpeg",
     "txt", "doc", "docx",
     "xls", "xlsx", "csv"
 }
 
+
 # Initialize database
 init_db()
 
+# Forgot Password
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
 
+    if request.method == "POST":
+
+        email = request.form.get("email", "").strip().lower()
+
+        token = create_password_reset_token(email)
+
+        if token:
+            reset_url = url_for(
+                "reset_password",
+                token=token,
+                _external=True
+            )
+
+            try:
+                send_password_reset_email(email, reset_url)
+
+            except Exception:
+                app.logger.exception("Password reset email failed")
+
+        flash(
+            "If an account exists with this email, "
+            "a password reset link has been sent."
+        )
+
+        return redirect(url_for("login"))
+
+    return render_template("forgot_password.html")
+# Reset Password
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+
+    if request.method == "POST":
+
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(new_password) < 8:
+            flash("Password must be at least 8 characters.")
+            return redirect(url_for("reset_password", token=token))
+
+        if new_password != confirm_password:
+            flash("Passwords do not match.")
+            return redirect(url_for("reset_password", token=token))
+
+        success = reset_password_with_token(token, new_password)
+
+        if success:
+            flash("Password reset successfully. Please login.")
+            return redirect(url_for("login"))
+
+        flash("Reset link is invalid or expired.")
+        return redirect(url_for("login"))
+
+    return render_template(
+        "reset_password.html",
+        token=token
+    )
 # Login check
 def login_required():
     return "user_id" in session
@@ -135,6 +250,7 @@ def login():
 
         if user:
             session.clear()
+
             session["user_id"] = user["id"]
             session["username"] = user["username"]
             session["role"] = user["role"]
@@ -188,11 +304,12 @@ def index():
             flash("Please select a file.")
             return redirect(url_for("index"))
 
-        if not allowed_file(uploaded_file.filename):
+        # Secure uploaded filename
+        original_filename = secure_filename(uploaded_file.filename)
+
+        if not original_filename or not allowed_file(original_filename):
             flash("This file type is not allowed.")
             return redirect(url_for("index"))
-
-        original_filename = uploaded_file.filename
 
         stored_filename = (
             generate_unique_filename(original_filename) + ".enc"
@@ -252,11 +369,15 @@ def index():
                 f"Uploaded file: {original_filename}"
             )
 
-            flash("File uploaded, encrypted and hash generated successfully.")
+            flash(
+                "File uploaded, encrypted and hash generated successfully."
+            )
 
         except Exception:
             if file_path.exists():
                 file_path.unlink()
+
+            app.logger.exception("File upload failed")
 
             flash("File upload failed. Check the terminal for errors.")
 
@@ -309,7 +430,9 @@ def index():
                         )
 
                     except Exception:
-                        pass
+                        app.logger.exception(
+                            "Could not calculate old file size"
+                        )
 
         connection.commit()
 
@@ -473,7 +596,104 @@ def download_file(filename):
         )
 
     except Exception:
+        app.logger.exception("File download or integrity verification failed")
         return "Unable to decrypt or verify this file!", 500
+
+# Preview Page With Back Button
+@app.route("/preview/<filename>")
+def preview_file(filename):
+
+    if not login_required():
+        return redirect(url_for("login"))
+
+    return render_template(
+        "preview.html",
+        filename=filename
+    )
+# Preview File Content
+@app.route("/preview-content/<filename>")
+def preview_content(filename):
+    if not login_required():
+        return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+
+    connection = get_db_connection()
+
+    try:
+        file_record = connection.execute(
+            """
+            SELECT original_filename, stored_filename, file_hash
+            FROM files
+            WHERE stored_filename = ? AND user_id = ?
+            """,
+            (filename, user_id)
+        ).fetchone()
+
+    finally:
+        connection.close()
+
+    if not file_record:
+        return "File not found or access denied!", 404
+
+    original_filename = file_record["original_filename"]
+    extension = Path(original_filename).suffix.lower()
+
+    preview_types = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".txt": "text/plain"
+    }
+
+    if extension not in preview_types:
+        return "Preview is not supported for this file type.", 415
+
+    file_path = UPLOAD_FOLDER / file_record["stored_filename"]
+
+    if not file_path.is_file():
+        return "Stored file not found!", 404
+
+    try:
+        encrypted_data = file_path.read_bytes()
+        decrypted_data = decrypt_file(encrypted_data)
+
+        current_hash = generate_file_hash(decrypted_data)
+        saved_hash = file_record["file_hash"]
+
+        if not saved_hash or not verify_file_hash(
+            decrypted_data, saved_hash
+        ):
+            log_activity(
+                user_id,
+                "FILE_PREVIEW_INTEGRITY_FAILED",
+                f"Preview integrity check failed: {original_filename}"
+            )
+
+            return "Security Alert: File integrity verification failed!", 403
+
+        log_activity(
+            user_id,
+            "FILE_PREVIEW",
+            f"Previewed file: {original_filename}"
+        )
+
+        response = send_file(
+            BytesIO(decrypted_data),
+            mimetype=preview_types[extension],
+            as_attachment=False,
+            download_name=original_filename
+        )
+
+        response.headers["X-Content-Type-Options"] = "nosniff"
+
+        return response
+
+    except Exception:
+        app.logger.exception("File preview failed")
+        return "Unable to preview this file!", 500
+
 
 
 # Delete File
@@ -530,7 +750,6 @@ def delete_file(filename):
 
     return redirect(url_for("index"))
 
-
 # Security Activity
 @app.route("/security-logs")
 def security_logs():
@@ -563,84 +782,85 @@ def security_logs():
     )
 
 
-# Admin Dashboard
-@app.route("/admin")
-def admin_dashboard():
 
-    user_id = session.get("user_id")
+# Settings Page
+@app.route("/settings")
+def settings():
 
-    if not user_id:
+    if not login_required():
         return redirect(url_for("login"))
+
+    user_id = session["user_id"]
 
     connection = get_db_connection()
 
     try:
-        # Verify admin role directly from database
-        current_user = connection.execute(
-            "SELECT role FROM users WHERE id = ?",
+        user = connection.execute(
+            """
+            SELECT username, role, created_at
+            FROM users
+            WHERE id = ?
+            """,
             (user_id,)
         ).fetchone()
-
-        if not current_user:
-            session.clear()
-            return redirect(url_for("login"))
-
-        if current_user["role"] != "admin":
-            return "Access Denied: Admin only!", 403
-
-        # Total users
-        total_users = connection.execute(
-            "SELECT COUNT(*) FROM users"
-        ).fetchone()[0]
-
-        # Total files
-        total_files = connection.execute(
-            "SELECT COUNT(*) FROM files"
-        ).fetchone()[0]
-
-        # Total file storage
-        total_storage = connection.execute(
-            "SELECT COALESCE(SUM(file_size), 0) FROM files"
-        ).fetchone()[0]
-
-        # User list
-        users = connection.execute(
-            """
-            SELECT id, username, role, created_at
-            FROM users
-            ORDER BY id DESC
-            """
-        ).fetchall()
-
-        # Recent security logs
-        recent_logs = connection.execute(
-            """
-            SELECT
-                security_logs.action,
-                security_logs.details,
-                security_logs.created_at,
-                users.username
-            FROM security_logs
-            LEFT JOIN users
-            ON security_logs.user_id = users.id
-            ORDER BY security_logs.id DESC
-            LIMIT 20
-            """
-        ).fetchall()
-
-        return render_template(
-            "admin.html",
-            total_users=total_users,
-            total_files=total_files,
-            total_storage=total_storage,
-            users=users,
-            recent_logs=recent_logs
-        )
 
     finally:
         connection.close()
 
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
 
-# Start Application
+    return render_template(
+        "settings.html",
+        username=user["username"],
+        role=user["role"],
+        created_at=user["created_at"]
+    )
+
+# Change Password
+@app.route("/change-password", methods=["GET", "POST"])
+def change_password_page():
+
+    if not login_required():
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if len(new_password) < 8:
+            flash("New password must be at least 8 characters.")
+            return redirect(url_for("change_password_page"))
+
+        if new_password != confirm_password:
+            flash("New passwords do not match.")
+            return redirect(url_for("change_password_page"))
+
+        success = change_password(
+            session["user_id"],
+            current_password,
+            new_password
+        )
+
+        if success:
+            log_activity(
+                session["user_id"],
+                "PASSWORD_CHANGE",
+                "Password changed successfully"
+            )
+
+            flash("Password changed successfully!")
+            return redirect(url_for("settings"))
+
+        flash("Current password is incorrect.")
+
+    return render_template("change_password.html")
+
+
+# Admin Dashboard
+# Admin Dashboard
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=True)

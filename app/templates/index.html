@@ -124,7 +124,7 @@
         <a href="/">Dashboard</a>
         <a href="#my-files">My Files</a>
         <a href="{{ url_for('security_logs') }}">Security Activity</a>
-        <a href="#">Settings</a>
+        <a href="{{ url_for('settings') }}">Settings</a>
 
         <form method="POST" action="{{ url_for('logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -134,7 +134,7 @@
 
     <div class="main">
 
-        <h1>Welcome to SecureCloud!</h1>
+        <h1>Welcome to SecureCloud</h1>
         <p>Your secure cloud storage dashboard.</p>
 
         <!-- Flash Messages -->
@@ -234,6 +234,13 @@
                         </div>
 
                         <div class="file-actions">
+<a
+    href="{{ url_for('preview_file', filename=file.stored_filename) }}"
+    target="_blank"
+    rel="noopener noreferrer"
+>
+    <button type="button">Preview</button>
+</a>
 
                             <a href="{{ url_for('download_file', filename=file.stored_filename) }}">
                                 <button type="button">Download</button>
