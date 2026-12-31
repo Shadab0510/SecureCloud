@@ -1,12 +1,16 @@
 
 import sqlite3
+import os
 from pathlib import Path
 
-DATABASE_PATH = (
-    Path(__file__).resolve().parent
-    / "instance"
-    / "securecloud.db"
+DATA_DIR = Path(
+    os.environ.get(
+        "SECURECLOUD_DATA_DIR",
+        Path(__file__).resolve().parent
+    )
 )
+
+DATABASE_PATH = DATA_DIR / "instance" / "securecloud.db"
 
 
 def get_db_connection():

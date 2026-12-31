@@ -3,7 +3,14 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import os
 
 # Encryption key ka permanent location
-KEY_FOLDER = Path(__file__).resolve().parent.parent / "instance"
+DATA_DIR = Path(
+    os.environ.get(
+        "SECURECLOUD_DATA_DIR",
+        Path(__file__).resolve().parent.parent
+    )
+)
+
+KEY_FOLDER = DATA_DIR / "instance"
 KEY_FILE = KEY_FOLDER / "secret.key"
 
 

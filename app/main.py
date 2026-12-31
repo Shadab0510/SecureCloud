@@ -103,9 +103,15 @@ SecureCloud Team
         server.login(MAIL_USERNAME, MAIL_APP_PASSWORD)
         server.send_message(message)
 
+# Upload folder - supports local and persistent cloud storage
+DATA_DIR = Path(
+    os.environ.get(
+        "SECURECLOUD_DATA_DIR",
+        Path(__file__).resolve().parent
+    )
+)
 
-# Upload folder
-UPLOAD_FOLDER = Path(__file__).resolve().parent / "uploads"
+UPLOAD_FOLDER = DATA_DIR / "uploads"
 UPLOAD_FOLDER.mkdir(parents=True, exist_ok=True)
 
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
